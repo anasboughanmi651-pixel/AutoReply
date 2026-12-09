@@ -78,6 +78,36 @@ jobs:
                   img.save(os.path.join(folder, name))
           PY
 
+      - name: Native splash (dark background + icon)
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          from PIL import Image
+          res = "android/app/src/main/res"
+          BG = (6, 17, 31, 255)
+          icon = Image.open("icon.png").convert("RGBA")
+
+          # Remplace le splash par defaut de Capacitor (logo X sur fond blanc)
+          for path in glob.glob(res + "/**/splash.png", recursive=True):
+              w, h = Image.open(path).size
+              canvas = Image.new("RGBA", (w, h), BG)
+              side = int(min(w, h) * 0.34)
+              ic = icon.resize((side, side), Image.LANCZOS)
+              canvas.paste(ic, ((w - side) // 2, (h - side) // 2), ic)
+              canvas.convert("RGB").save(path)
+              print("splash:", path)
+
+          # Android 12+ : fond du splash systeme
+          p = res + "/values/styles.xml"
+          s = open(p, encoding="utf-8").read()
+          m = re.search(r'(<style name="AppTheme\.NoActionBarLaunch"[^>]*>)(.*?)(</style>)', s, re.S)
+          if m and "Theme.SplashScreen" in m.group(1) and "windowSplashScreenBackground" not in m.group(2):
+              add = '\n        <item name="windowSplashScreenBackground">#06111f</item>'
+              s = s[:m.end(1)] + add + s[m.end(1):]
+              open(p, "w", encoding="utf-8").write(s)
+              print("styles.xml updated")
+          PY
+
       - name: Manifest (http + photos)
         run: |
           python3 - <<'PY'
